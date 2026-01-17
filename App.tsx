@@ -8,7 +8,7 @@ import { Button } from './components/Button';
 
 // Initial Seed Data
 const INITIAL_USERS: User[] = [
-  { username: 'admin', password: 'admin123', role: 'admin' },
+  { username: 'MEDRH', password: 'LABMCC26', role: 'admin' },
   { username: 'ali', password: 'tech123', role: 'technician' },
   { username: 'sara', password: 'tech123', role: 'technician' }
 ];
@@ -24,7 +24,7 @@ const INITIAL_TASKS: Task[] = [
     observation: 'Merci de vérifier les filtres UV.',
     status: 'Terminé',
     createdAt: new Date().toISOString(),
-    assignedBy: 'admin'
+    assignedBy: 'MEDRH'
   },
   {
     id: 't2',
@@ -35,7 +35,7 @@ const INITIAL_TASKS: Task[] = [
     observation: '',
     status: 'En cours',
     createdAt: new Date().toISOString(),
-    assignedBy: 'admin'
+    assignedBy: 'MEDRH'
   }
 ];
 

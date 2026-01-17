@@ -96,7 +96,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin, users }) => {
                 <Icons.Science className="w-6 h-6" />
                 <Icons.Validation className="w-6 h-6" />
              </div>
-             <p className="text-center text-xs text-slate-400 mt-4">Comptes démo: admin / admin123</p>
+             <p className="text-center text-xs text-slate-400 mt-4">Comptes démo: MEDRH / LABMCC26</p>
           </div>
         </div>
       </div>

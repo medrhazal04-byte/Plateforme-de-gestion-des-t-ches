@@ -60,10 +60,10 @@
 <script type="importmap">
 {
   "imports": {
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
     "react/": "https://esm.sh/react@^19.2.3/",
-    "lucide-react": "https://esm.sh/lucide-react@^0.562.0"
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/"
   }
 }
 </script>
@@ -224,7 +224,7 @@
                     <Icons.Science className="w-6 h-6" />
                     <Icons.Validation className="w-6 h-6" />
                  </div>
-                 <p className="text-center text-xs text-slate-400 mt-4">Comptes démo: admin / admin123</p>
+                 <p className="text-center text-xs text-slate-400 mt-4">Comptes démo: MEDRH / LABMCC26</p>
               </div>
             </div>
           </div>
@@ -524,14 +524,14 @@
 
     // === MAIN APP ===
     const INITIAL_USERS = [
-      { username: 'admin', password: 'admin123', role: 'admin' },
+      { username: 'MEDRH', password: 'LABMCC26', role: 'admin' },
       { username: 'ali', password: 'tech123', role: 'technician' },
       { username: 'sara', password: 'tech123', role: 'technician' }
     ];
 
     const INITIAL_TASKS = [
-      { id: 't1', technician: 'ali', description: 'Calibrage du spectrophotomètre', start: '2026-01-10', end: '2026-01-11', status: 'Terminé', createdAt: new Date().toISOString(), assignedBy: 'admin', observation: 'OK' },
-      { id: 't2', technician: 'sara', description: 'Maintenance du pH-mètre', start: '2026-01-12', end: '2026-01-12', status: 'En cours', createdAt: new Date().toISOString(), assignedBy: 'admin', observation: '' }
+      { id: 't1', technician: 'ali', description: 'Calibrage du spectrophotomètre', start: '2026-01-10', end: '2026-01-11', status: 'Terminé', createdAt: new Date().toISOString(), assignedBy: 'MEDRH', observation: 'OK' },
+      { id: 't2', technician: 'sara', description: 'Maintenance du pH-mètre', start: '2026-01-12', end: '2026-01-12', status: 'En cours', createdAt: new Date().toISOString(), assignedBy: 'MEDRH', observation: '' }
     ];
 
     const App = () => {
