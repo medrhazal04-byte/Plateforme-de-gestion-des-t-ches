@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LabTask Pro - Suivi Laboratoire</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- React & ReactDOM (UMD - Version 18 Stable) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  
+  <!-- Babel Standalone (pour compiler le JSX dans le navigateur) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            lab: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              900: '#0c4a6e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #f8fafc; }
+    /* Utilitaires pour masquer la scrollbar tout en gardant le scroll */
+    .scrollbar-hide::-webkit-scrollbar {
+        display: none;
+    }
+    .scrollbar-hide {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+  </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0"
+  }
+}
+</script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    // --- CONSTANTS ---
+    const STORAGE_KEYS = {
+      TASKS: 'lab_tasks_v2',
+      USERS: 'lab_users_v2',
+    };
+
+    // --- ICONS (SVG inline pour remplacer Lucide) ---
+    const IconBase = ({ children, className }) => (
+      <svg 
+        xmlns="http://www.w3.org/2000/svg" 
+        width="24" height="24" 
+        viewBox="0 0 24 24" 
+        fill="none" 
+        stroke="currentColor" 
+        strokeWidth="2" 
+        strokeLinecap="round" 
+        strokeLinejoin="round" 
+        className={className}
+      >
+        {children}
+      </svg>
+    );
+
+    const Icons = {
+      Logo: (props) => <IconBase {...props}><path d="M10 2v7.31L6 15c-1.2 1.6-1.3 3-.3 4.3C6.7 20.6 8.1 21 10 21h4c1.9 0 3.3-.4 4.3-1.7 1-1.3.9-2.7-.3-4.3l-4-5.69V2"/><path d="M8.5 2h7"/></IconBase>,
+      Task: (props) => <IconBase {...props}><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></IconBase>,
+      Completed: (props) => <IconBase {...props}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></IconBase>,
+      Progress: (props) => <IconBase {...props}><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></IconBase>,
+      Pending: (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></IconBase>,
+      User: (props) => <IconBase {...props}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></IconBase>,
+      Logout: (props) => <IconBase {...props}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></IconBase>,
+      Add: (props) => <IconBase {...props}><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></IconBase>,
+      Delete: (props) => <IconBase {...props}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></IconBase>,
+      Filter: (props) => <IconBase {...props}><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></IconBase>,
+      Science: (props) => <IconBase {...props}><path d="M10 2v7.31L6 15c-1.2 1.6-1.3 3-.3 4.3C6.7 20.6 8.1 21 10 21h4c1.9 0 3.3-.4 4.3-1.7 1-1.3.9-2.7-.3-4.3l-4-5.69V2"/><path d="M8.5 2h7"/></IconBase>,
+      Users: (props) => <IconBase {...props}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconBase>,
+      Stats: (props) => <IconBase {...props}><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></IconBase>,
+      Edit: (props) => <IconBase {...props}><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></IconBase>,
+      Save: (props) => <IconBase {...props}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></IconBase>,
+      Cancel: (props) => <IconBase {...props}><line x1="18" x2="6" y1="6" y2="18"/><line x1="6" x2="18" y1="6" y2="18"/></IconBase>,
+      Trophy: (props) => <IconBase {...props}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></IconBase>,
+      Validation: (props) => <IconBase {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></IconBase>,
+      Assignment: (props) => <IconBase {...props}><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></IconBase>,
+    };
+
+    // --- UI COMPONENTS ---
+
+    const Button = ({ children, variant = 'primary', size = 'md', className = '', isLoading, ...props }) => {
+      const baseStyles = "inline-flex items-center justify-center font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg";
+      const variants = {
+        primary: "bg-lab-600 text-white hover:bg-lab-700 focus:ring-lab-500 shadow-sm",
+        secondary: "bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus:ring-slate-500 shadow-sm",
+        danger: "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 shadow-sm",
+        ghost: "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:ring-slate-500",
+      };
+      const sizes = {
+        sm: "px-3 py-1.5 text-xs",
+        md: "px-4 py-2 text-sm",
+        lg: "px-6 py-3 text-base",
+      };
+
+      return (
+        <button className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`} disabled={isLoading || props.disabled} {...props}>
+          {isLoading && <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+          {children}
+        </button>
+      );
+    };
+
+    const Input = ({ label, error, className = '', ...props }) => (
+      <div className="w-full">
+        {label && <label className="block text-sm font-medium text-slate-700 mb-1">{label}</label>}
+        <input className={`w-full rounded-lg border-slate-300 shadow-sm focus:border-lab-500 focus:ring-lab-500 sm:text-sm px-3 py-2 border ${error ? 'border-red-300 focus:border-red-500 focus:ring-red-500' : ''} ${className}`} {...props} />
+        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      </div>
+    );
+
+    const TextArea = ({ label, className = '', ...props }) => (
+      <div className="w-full">
+        {label && <label className="block text-sm font-medium text-slate-700 mb-1">{label}</label>}
+        <textarea className={`w-full rounded-lg border-slate-300 shadow-sm focus:border-lab-500 focus:ring-lab-500 sm:text-sm px-3 py-2 border min-h-[100px] ${className}`} {...props} />
+      </div>
+    );
+
+    const Badge = ({ status }) => {
+      let styles = "";
+      switch (status) {
+        case 'Terminé': styles = "bg-green-100 text-green-800 border border-green-200"; break;
+        case 'En cours': styles = "bg-amber-100 text-amber-800 border border-amber-200"; break;
+        case 'En attente de validation': styles = "bg-purple-100 text-purple-800 border border-purple-200"; break;
+        default: styles = "bg-slate-100 text-slate-600 border border-slate-200"; break;
+      }
+      return <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${styles}`}>{status}</span>;
+    };
+
+    // --- MODULES & VIEWS ---
+
+    // === LOGIN ===
+    const Login = ({ onLogin, users }) => {
+      const [username, setUsername] = useState('');
+      const [password, setPassword] = useState('');
+      const [error, setError] = useState('');
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        setError('');
+        if (!username || !password) { setError('Tous les champs sont requis.'); return; }
+        const user = users.find(u => u.username === username && u.password === password);
+        if (user) onLogin(user);
+        else setError("Identifiants incorrects.");
+      };
+
+      return (
+        <div className="min-h-[80vh] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-100">
+            <div className="bg-gradient-to-b from-white to-slate-50 p-10 text-center border-b border-slate-100">
+              <img 
+                src="logo.png" 
+                alt="MCC - Measurement Control Center" 
+                className="h-32 md:h-40 mx-auto mb-6 object-contain drop-shadow-sm hover:scale-105 transition-transform duration-500"
+                onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.nextElementSibling?.classList.remove('hidden'); }}
+              />
+              <div className="hidden flex justify-center gap-1 mb-4">
+                 <div className="w-12 h-12 bg-[#2d89cd] text-white flex items-center justify-center font-bold text-2xl">M</div>
+                 <div className="w-12 h-12 bg-[#2d89cd] text-white flex items-center justify-center font-bold text-2xl">C</div>
+                 <div className="w-12 h-12 bg-[#2d89cd] text-white flex items-center justify-center font-bold text-2xl">C</div>
+              </div>
+              <h2 className="text-xl font-bold text-slate-800 uppercase tracking-wide">Laboratoire d'étalonnage et essais</h2>
+              <div className="w-16 h-1 bg-lab-500 mx-auto mt-4 rounded-full"></div>
+            </div>
+            
+            <div className="p-10 pt-8">
+              <h3 className="text-lg font-medium text-slate-600 mb-6 text-center">Bienvenu à la gestion du suivi de vos taches</h3>
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <Input label="Identifiant" type="text" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Ex: admin" autoFocus className="py-3" />
+                <Input label="Mot de passe" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="py-3" />
+                {error && (
+                  <div className="bg-red-50 text-red-600 text-sm p-4 rounded-xl flex items-start border border-red-100">
+                    <Icons.Pending className="w-5 h-5 mr-2 flex-shrink-0" />
+                    {error}
+                  </div>
+                )}
+                <Button type="submit" className="w-full py-3 text-lg shadow-lg shadow-lab-200" size="lg">Accéder au laboratoire</Button>
+              </form>
+              <div className="mt-8 pt-6 border-t border-slate-100">
+                 <div className="flex items-center justify-center space-x-6 text-slate-400 grayscale opacity-60">
+                    <Icons.Stats className="w-6 h-6" />
+                    <Icons.Science className="w-6 h-6" />
+                    <Icons.Validation className="w-6 h-6" />
+                 </div>
+                 <p className="text-center text-xs text-slate-400 mt-4">Comptes démo: admin / admin123</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // === TECHNICIAN VIEW ===
+    const TechnicianView = ({ currentUser, tasks, onUpdateTask, onAddTask }) => {
+      const [isAdding, setIsAdding] = useState(false);
+      const [description, setDescription] = useState('');
+      const [start, setStart] = useState('');
+      const [end, setEnd] = useState('');
+
+      const myTasks = useMemo(() => {
+        return tasks.filter(t => t.technician === currentUser.username)
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      }, [tasks, currentUser.username]);
+
+      const handleCreateTask = (e) => {
+        e.preventDefault();
+        if (!description) return alert("Veuillez décrire la tâche.");
+        const newTask = {
+          id: Math.random().toString(36).substring(2, 9),
+          technician: currentUser.username,
+          description, start, end, observation: '',
+          status: 'En attente de validation',
+          createdAt: new Date().toISOString(),
+          assignedBy: currentUser.username
+        };
+        onAddTask(newTask);
+        alert("Tâche créée ! Elle est en attente de validation.");
+        setDescription(''); setStart(''); setEnd(''); setIsAdding(false);
+      };
+
+      return (
+        <div className="max-w-5xl mx-auto space-y-8">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2"><Icons.User className="w-6 h-6 text-lab-600" />Espace Technicien</h2>
+              <p className="text-slate-500 text-sm">Consultez vos essais ou déclarez une intervention imprévue.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Button onClick={() => setIsAdding(!isAdding)} variant={isAdding ? 'secondary' : 'primary'} size="sm">
+                {isAdding ? <><Icons.Cancel className="w-4 h-4 mr-2" />Annuler</> : <><Icons.Add className="w-4 h-4 mr-2" />Nouvelle tâche spontanée</>}
+              </Button>
+              <div className="bg-blue-50 text-blue-700 px-4 py-2 rounded-lg text-sm font-medium flex items-center border border-blue-100">
+                <div className="w-2 h-2 bg-green-500 rounded-full mr-2"></div>{currentUser.username}
+              </div>
+            </div>
+          </div>
+
+          {isAdding && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 animate-fade-in shadow-inner">
+               <h3 className="font-bold text-slate-800 mb-4 flex items-center"><Icons.Edit className="w-4 h-4 mr-2 text-lab-600" />Déclarer une tâche non planifiée</h3>
+               <form onSubmit={handleCreateTask} className="space-y-4">
+                  <TextArea label="Description" value={description} onChange={e => setDescription(e.target.value)} placeholder="Ex: Réparation d'urgence..." required />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input label="Date début" type="date" value={start} onChange={e => setStart(e.target.value)} />
+                    <Input label="Date fin" type="date" value={end} onChange={e => setEnd(e.target.value)} />
+                  </div>
+                  <div className="flex justify-end"><Button type="submit">Soumettre pour validation</Button></div>
+               </form>
+            </div>
+          )}
+
+          <section>
+            <div className="flex items-center space-x-3 mb-4 px-2">
+               <Icons.Task className="w-5 h-5 text-slate-500" />
+               <h2 className="text-lg font-bold text-slate-800">Mes Tâches ({myTasks.length})</h2>
+            </div>
+            <div className="space-y-4">
+              {myTasks.length === 0 ? (
+                 <div className="text-center py-16 bg-white rounded-xl border border-slate-200 border-dashed">
+                   <div className="mx-auto bg-slate-50 w-16 h-16 rounded-full flex items-center justify-center mb-4"><Icons.Task className="w-8 h-8 text-slate-300" /></div>
+                   <h3 className="text-slate-900 font-medium">Aucun essai en attente</h3>
+                 </div>
+              ) : (
+                myTasks.map(task => {
+                  const isPending = task.status === 'En attente de validation';
+                  return (
+                    <div key={task.id} className={`bg-white rounded-xl shadow-sm border p-6 transition-all hover:shadow-md border-l-4 ${isPending ? 'border-purple-400 border-slate-200' : 'border-lab-500 border-slate-200'}`}>
+                      <div className="flex flex-col md:flex-row justify-between gap-6">
+                        <div className="flex-1 space-y-3">
+                          <div className="flex items-start justify-between">
+                             <div>
+                               <div className="flex items-center gap-2 mb-1">
+                                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block flex items-center gap-1"><Icons.Assignment className="w-3 h-3" />Attribué par {task.assignedBy || 'Admin'}</span>
+                                 {isPending && <Badge status={task.status} />}
+                               </div>
+                               <h3 className="font-bold text-slate-900 text-lg leading-tight">{task.description}</h3>
+                             </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600 bg-slate-50 p-2 rounded-lg">
+                            <Icons.Progress className="w-4 h-4 mr-2 text-lab-600" /><span className="font-medium text-slate-500">Prévu:</span><span className="font-semibold">{task.start || '?'}</span> au <span className="font-semibold">{task.end || '?'}</span>
+                          </div>
+                          {task.observation && (
+                            <div className="mt-4 bg-amber-50 border border-amber-100 rounded-lg p-4 flex items-start gap-3">
+                                <Icons.Pending className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                                <div><h4 className="text-sm font-bold text-amber-800 uppercase tracking-wide">Directives</h4><p className="text-sm text-amber-900 mt-1">{task.observation}</p></div>
+                            </div>
+                          )}
+                        </div>
+                        {!isPending ? (
+                          <div className="flex flex-col justify-between items-end min-w-[220px] md:border-l border-slate-100 md:pl-6 gap-4">
+                            <div className="w-full">
+                              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Avancement</label>
+                              <select value={task.status} onChange={(e) => onUpdateTask({ ...task, status: e.target.value })} className="w-full text-sm font-medium rounded-lg border-slate-200 py-2 pl-3 pr-8 focus:outline-none bg-slate-50">
+                                 <option>Non commencé</option><option>En cours</option><option>Terminé</option>
+                              </select>
+                              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 mt-3">Date Réalisation</label>
+                              <input type="date" value={task.completionDate || ''} onChange={(e) => onUpdateTask({ ...task, completionDate: e.target.value })} className="w-full text-sm rounded-lg border-slate-200 px-3 py-2" />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col justify-center items-center min-w-[220px] md:border-l border-slate-100 md:pl-6 text-center text-slate-500 text-sm italic">
+                            <Icons.Pending className="w-8 h-8 text-purple-300 mb-2" />En attente de validation
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </section>
+        </div>
+      );
+    };
+
+    // === ADMIN VIEW & MODULES ===
+    const AdminView = (props) => {
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const pendingTasksCount = props.tasks.filter(t => t.status === 'En attente de validation').length;
+
+      return (
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-2 flex space-x-2 overflow-x-auto scrollbar-hide">
+            {[
+              { id: 'dashboard', label: 'Indicateurs (KPI)', icon: Icons.Stats, color: 'text-lab-700 bg-lab-50' },
+              { id: 'validation', label: 'Validation', icon: Icons.Validation, color: 'text-purple-700 bg-purple-50', count: pendingTasksCount },
+              { id: 'assignment', label: 'Attribution', icon: Icons.Assignment, color: 'text-lab-700 bg-lab-50' },
+              { id: 'tasks', label: 'Suivi Essais', icon: Icons.Task, color: 'text-lab-700 bg-lab-50' },
+              { id: 'users', label: 'Techniciens', icon: Icons.Users, color: 'text-lab-700 bg-lab-50' }
+            ].map(tab => (
+              <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`flex items-center px-4 py-3 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${activeTab === tab.id ? tab.color + ' shadow-sm ring-1 ring-opacity-20' : 'text-slate-500 hover:bg-slate-50'}`}>
+                <tab.icon className="w-5 h-5 mr-2" />
+                {tab.label}
+                {tab.count > 0 && <span className="ml-2 bg-purple-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow-sm animate-pulse">{tab.count}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="animate-fade-in">
+            {activeTab === 'dashboard' && <DashboardModule {...props} />}
+            {activeTab === 'assignment' && <AssignmentModule {...props} onSwitchToTasks={() => setActiveTab('tasks')} />}
+            {activeTab === 'tasks' && <TasksModule {...props} />}
+            {activeTab === 'validation' && <ValidationModule {...props} />}
+            {activeTab === 'users' && <UsersModule {...props} />}
+          </div>
+        </div>
+      );
+    };
+
+    const ValidationModule = ({ tasks, onUpdateTask, onDeleteTask }) => {
+      const pendingTasks = tasks.filter(t => t.status === 'En attente de validation');
+      return (
+        <div className="space-y-6 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+           <div className="flex items-center gap-3 mb-4">
+             <div className="bg-purple-100 p-2 rounded-lg"><Icons.Validation className="w-6 h-6 text-purple-600" /></div>
+             <div><h3 className="text-lg font-bold text-slate-900">Validations en attente</h3></div>
+           </div>
+           {pendingTasks.length === 0 ? <div className="text-center py-12 text-slate-400">Aucune demande.</div> : (
+             <div className="grid gap-4">
+               {pendingTasks.map(t => (
+                 <div key={t.id} className="flex flex-col md:flex-row justify-between items-center bg-white border border-purple-100 p-4 rounded-lg shadow-sm">
+                   <div className="flex-1"><h4 className="font-bold">{t.description}</h4><p className="text-sm text-slate-500">Tech: {t.technician}</p></div>
+                   <div className="flex gap-3"><Button size="sm" className="bg-green-600" onClick={() => confirm('Valider ?') && onUpdateTask({...t, status:'Non commencé'})}>Valider</Button><Button size="sm" variant="secondary" className="text-red-600" onClick={() => confirm('Rejeter ?') && onDeleteTask(t.id)}>Rejeter</Button></div>
+                 </div>
+               ))}
+             </div>
+           )}
+        </div>
+      );
+    };
+
+    const AssignmentModule = ({ users, currentUser, onAddTask }) => {
+      const [tech, setTech] = useState('');
+      const [desc, setDesc] = useState('');
+      const [start, setStart] = useState('');
+      const [end, setEnd] = useState('');
+      const [obs, setObs] = useState('');
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if(!tech || !desc) return alert("Infos manquantes");
+        onAddTask({ id: Math.random().toString(36).substr(2,9), technician: tech, description: desc, start, end, observation: obs, status: 'Non commencé', createdAt: new Date().toISOString(), assignedBy: currentUser?.username || 'Admin' });
+        alert("Attribué !"); setDesc(''); setStart(''); setEnd(''); setObs('');
+      };
+
+      return (
+        <div className="max-w-3xl mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-8">
+           <h3 className="text-lg font-bold mb-6 flex items-center gap-2"><Icons.Assignment className="w-6 h-6 text-lab-600" />Nouvelle Attribution</h3>
+           <form onSubmit={handleSubmit} className="space-y-6">
+             <div><label className="block text-sm font-medium mb-1">Technicien</label><select value={tech} onChange={e=>setTech(e.target.value)} className="w-full border p-2 rounded"><option value="">Choisir...</option>{users.filter(u=>u.role==='technician').map(u=><option key={u.username} value={u.username}>{u.username}</option>)}</select></div>
+             <TextArea label="Description" value={desc} onChange={e=>setDesc(e.target.value)} required />
+             <div className="grid grid-cols-2 gap-4"><Input type="date" label="Début" value={start} onChange={e=>setStart(e.target.value)} /><Input type="date" label="Fin" value={end} onChange={e=>setEnd(e.target.value)} /></div>
+             <TextArea label="Observations" value={obs} onChange={e=>setObs(e.target.value)} />
+             <Button type="submit">Attribuer</Button>
+           </form>
+        </div>
+      );
+    };
+
+    const DashboardModule = ({ tasks, users }) => {
+      const techs = users.filter(u=>u.role==='technician');
+      const active = tasks.filter(t=>t.status!=='En attente de validation');
+      const completed = active.filter(t=>t.status==='Terminé').length;
+      
+      const stats = techs.map(tech => {
+         const tTasks = active.filter(t=>t.technician===tech.username);
+         const comp = tTasks.filter(t=>t.status==='Terminé').length;
+         return { username: tech.username, completed: comp, total: tTasks.length, rate: tTasks.length ? Math.round((comp/tTasks.length)*100) : 0 };
+      }).sort((a,b) => b.completed - a.completed);
+
+      return (
+        <div className="space-y-8">
+           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-gradient-to-br from-green-500 to-emerald-600 p-6 rounded-2xl shadow-lg text-white"><h3 className="text-4xl font-bold">{completed}</h3><p>Terminées</p></div>
+              <div className="bg-gradient-to-br from-amber-500 to-orange-600 p-6 rounded-2xl shadow-lg text-white"><h3 className="text-4xl font-bold">{active.length - completed}</h3><p>Restantes</p></div>
+              <div className="bg-white p-6 rounded-2xl shadow-sm border"><h3 className="text-3xl font-bold">{techs.length}</h3><p>Techniciens</p></div>
+           </div>
+           <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
+             <table className="min-w-full text-sm">
+               <thead className="bg-slate-50"><tr><th className="p-4 text-left">Tech</th><th className="p-4 text-center">Fait</th><th className="p-4 text-center">%</th><th className="p-4 text-center">Total</th></tr></thead>
+               <tbody>{stats.map((s,i) => <tr key={s.username} className="border-t"><td className="p-4 font-bold capitalize flex items-center gap-2">{i===0 && <Icons.Trophy className="w-4 h-4 text-yellow-500"/>}{s.username}</td><td className="p-4 text-center">{s.completed}</td><td className="p-4 text-center">{s.rate}%</td><td className="p-4 text-center">{s.total}</td></tr>)}</tbody>
+             </table>
+           </div>
+        </div>
+      );
+    };
+
+    const UsersModule = ({ users, onAddUser, onDeleteUser }) => {
+      const [isAdding, setIsAdding] = useState(false);
+      const [form, setForm] = useState({username:'', password:''});
+      return (
+        <div className="space-y-6">
+           <div className="flex justify-between"><h3 className="font-bold">Techniciens</h3><Button size="sm" onClick={()=>setIsAdding(!isAdding)}><Icons.Add className="w-4 h-4 mr-2"/>Nouveau</Button></div>
+           {isAdding && (
+             <div className="bg-slate-50 p-4 rounded border flex gap-4 items-end">
+               <Input label="Nom" value={form.username} onChange={e=>setForm({...form, username:e.target.value})} />
+               <Input label="Pass" value={form.password} onChange={e=>setForm({...form, password:e.target.value})} />
+               <Button onClick={()=>{ 
+                 if(users.find(u=>u.username===form.username)) return alert('Existe déjà');
+                 onAddUser({...form, role:'technician'}); setIsAdding(false); setForm({username:'',password:''});
+               }}>Créer</Button>
+             </div>
+           )}
+           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+             {users.filter(u=>u.role==='technician').map(u=>(
+               <div key={u.username} className="bg-white p-4 rounded border shadow-sm flex justify-between items-center">
+                 <div className="flex items-center gap-3"><div className="w-10 h-10 bg-lab-100 rounded-full flex items-center justify-center font-bold uppercase text-lab-700">{u.username.substring(0,2)}</div><div><p className="font-bold">{u.username}</p><p className="text-xs text-slate-500">{u.password}</p></div></div>
+                 <button onClick={()=>confirm('Supprimer ?') && onDeleteUser(u.username)} className="text-red-400 hover:text-red-600"><Icons.Delete className="w-4 h-4"/></button>
+               </div>
+             ))}
+           </div>
+        </div>
+      );
+    };
+
+    const TasksModule = ({ tasks, onUpdateTask, onDeleteTask, onClearAll }) => {
+       const [filter, setFilter] = useState('');
+       const filtered = tasks.filter(t => !filter || t.technician === filter);
+       return (
+         <div className="space-y-6">
+           <div className="bg-white p-4 rounded-xl border flex justify-between items-center">
+             <select onChange={e=>setFilter(e.target.value)} className="border p-2 rounded"><option value="">Tous</option>{[...new Set(tasks.map(t=>t.technician))].map(t=><option key={t}>{t}</option>)}</select>
+             <Button variant="secondary" className="text-red-600" onClick={onClearAll}>Tout effacer</Button>
+           </div>
+           <div className="bg-white rounded-xl border overflow-x-auto">
+             <table className="min-w-full text-sm">
+               <thead className="bg-slate-50"><tr><th className="p-3 text-left">Tech</th><th className="p-3 text-left w-1/3">Desc</th><th className="p-3 text-left">Dates</th><th className="p-3 text-left">Obs</th><th className="p-3 text-left">Etat</th><th className="p-3"></th></tr></thead>
+               <tbody className="divide-y">{filtered.map(t => (
+                 <tr key={t.id} className="hover:bg-slate-50">
+                   <td className="p-3 capitalize font-bold">{t.technician}</td>
+                   <td className="p-3"><p className="line-clamp-2">{t.description}</p><span className="text-xs text-slate-400">Par {t.assignedBy}</span></td>
+                   <td className="p-3 text-xs">{t.start} / {t.end}</td>
+                   <td className="p-3"><input className="border rounded p-1 w-full" value={t.observation} onChange={e=>onUpdateTask({...t, observation:e.target.value})} /></td>
+                   <td className="p-3"><Badge status={t.status} /><select value={t.status} onChange={e=>onUpdateTask({...t, status:e.target.value})} className="block mt-1 text-xs border-none bg-transparent"><option>Non commencé</option><option>En cours</option><option>Terminé</option><option>En attente de validation</option></select></td>
+                   <td className="p-3 text-right"><button onClick={()=>confirm('Suppr?') && onDeleteTask(t.id)} className="text-slate-400 hover:text-red-600"><Icons.Delete className="w-4 h-4"/></button></td>
+                 </tr>
+               ))}</tbody>
+             </table>
+           </div>
+         </div>
+       );
+    };
+
+    // === MAIN APP ===
+    const INITIAL_USERS = [
+      { username: 'admin', password: 'admin123', role: 'admin' },
+      { username: 'ali', password: 'tech123', role: 'technician' },
+      { username: 'sara', password: 'tech123', role: 'technician' }
+    ];
+
+    const INITIAL_TASKS = [
+      { id: 't1', technician: 'ali', description: 'Calibrage du spectrophotomètre', start: '2026-01-10', end: '2026-01-11', status: 'Terminé', createdAt: new Date().toISOString(), assignedBy: 'admin', observation: 'OK' },
+      { id: 't2', technician: 'sara', description: 'Maintenance du pH-mètre', start: '2026-01-12', end: '2026-01-12', status: 'En cours', createdAt: new Date().toISOString(), assignedBy: 'admin', observation: '' }
+    ];
+
+    const App = () => {
+      const [user, setUser] = useState(null);
+      const [users, setUsers] = useState([]);
+      const [tasks, setTasks] = useState([]);
+      const [loading, setLoading] = useState(true);
+
+      useEffect(() => {
+        const u = localStorage.getItem(STORAGE_KEYS.USERS);
+        const t = localStorage.getItem(STORAGE_KEYS.TASKS);
+        setUsers(u ? JSON.parse(u) : INITIAL_USERS);
+        setTasks(t ? JSON.parse(t) : INITIAL_TASKS);
+        setLoading(false);
+      }, []);
+
+      useEffect(() => { if(!loading) localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users)); }, [users, loading]);
+      useEffect(() => { if(!loading) localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks)); }, [tasks, loading]);
+
+      const handleAddUser = (u) => setUsers([...users, u]);
+      const handleUpdateUser = (old, u) => {
+        setUsers(users.map(x => x.username === old ? u : x));
+        if(old !== u.username) setTasks(tasks.map(t => t.technician === old ? {...t, technician: u.username} : t));
+      };
+      const handleDeleteUser = (u) => setUsers(users.filter(x => x.username !== u));
+      
+      const handleAddTask = (t) => setTasks([...tasks, t]);
+      const handleUpdateTask = (t) => setTasks(tasks.map(x => x.id === t.id ? t : x));
+      const handleDeleteTask = (id) => setTasks(tasks.filter(x => x.id !== id));
+      const handleClearAll = () => confirm('Tout supprimer ?') && setTasks([]);
+
+      if (loading) return <div className="h-screen flex items-center justify-center text-slate-400">Chargement...</div>;
+
+      return (
+        <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            {!user ? (
+              <Login onLogin={setUser} users={users} />
+            ) : (
+              <div className="animate-fade-in">
+                 <div className="flex justify-end mb-4">
+                    <Button variant="ghost" size="sm" onClick={() => setUser(null)} className="text-slate-500 hover:text-red-600 hover:bg-red-50">
+                      <Icons.Logout className="w-4 h-4 mr-2" />Se déconnecter
+                    </Button>
+                 </div>
+                 {user.role === 'admin' ? (
+                   <AdminView 
+                     currentUser={user} tasks={tasks} users={users} 
+                     onAddTask={handleAddTask} onUpdateTask={handleUpdateTask} onDeleteTask={handleDeleteTask} onClearAll={handleClearAll}
+                     onAddUser={handleAddUser} onUpdateUser={handleUpdateUser} onDeleteUser={handleDeleteUser}
+                   />
+                 ) : (
+                   <TechnicianView currentUser={user} tasks={tasks} onUpdateTask={handleUpdateTask} onAddTask={handleAddTask} />
+                 )}
+              </div>
+            )}
+          </main>
+          <footer className="max-w-7xl mx-auto px-4 py-6 text-center text-slate-400 text-xs border-t border-slate-200 mt-8">
+            <p>&copy; {new Date().getFullYear()} Laboratoire Pression et couple. Tous droits réservés.</p>
+          </footer>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
